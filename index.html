@@ -1,0 +1,1566 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#d97706" />
+  <title>家庭櫥櫃與物品管理系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background-color: #f6f4f0;
+      color: #1f2937;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .card-shadow { box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05); }
+    #qr-reader video { border-radius: 12px; object-fit: cover; width: 100% !important; }
+    #qr-reader__dashboard_section_csr button {
+      background: #d97706; color: #fff; border: none; padding: 6px 14px; border-radius: 8px; margin-top: 8px; font-size: 14px;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-stone-200 px-4 py-3">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-stone-800 truncate">家庭櫥櫃與物品管理系統</h1>
+          <p class="text-xs text-stone-500 truncate">家庭共同查詢・條碼掃描・效期與採購比價</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button onclick="openScannerModal()" class="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-medium px-2.5 sm:px-3 py-2 rounded-xl shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10" />
+          </svg>
+          <span>掃碼入庫</span>
+        </button>
+        <button onclick="openItemModal()" class="inline-flex items-center gap-1 bg-amber-600 hover:bg-amber-700 active:scale-95 text-white text-xs sm:text-sm font-medium px-2.5 sm:px-3 py-2 rounded-xl shadow-sm transition">
+          <span>＋ 新增</span>
+        </button>
+        <button onclick="openCabinetModal()" title="管理櫥櫃" class="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <button onclick="openDataModal()" title="備份與商品記憶庫" class="p-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 主分頁導覽 -->
+    <div class="max-w-3xl mx-auto mt-3 flex gap-1.5 bg-stone-100 p-1 rounded-xl">
+      <button id="tab-inventory" onclick="switchTab('inventory')" class="flex-1 py-1.5 px-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-stone-800 shadow-sm transition">
+        📦 櫥櫃清單
+      </button>
+      <button id="tab-expiry" onclick="switchTab('expiry')" class="flex-1 py-1.5 px-2 rounded-lg text-xs sm:text-sm font-medium text-stone-600 hover:text-stone-900 transition flex items-center justify-center gap-1">
+        <span>⏰ 效期提醒</span>
+        <span id="badge-expiry" class="hidden px-1.5 py-0.2 text-xs rounded-full bg-rose-500 text-white font-bold">0</span>
+      </button>
+      <button id="tab-shopping" onclick="switchTab('shopping')" class="flex-1 py-1.5 px-2 rounded-lg text-xs sm:text-sm font-medium text-stone-600 hover:text-stone-900 transition flex items-center justify-center gap-1">
+        <span>🛒 採購比價</span>
+        <span id="badge-shopping" class="hidden px-1.5 py-0.2 text-xs rounded-full bg-amber-600 text-white font-bold">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+
+    <!-- 即時提醒橫幅 -->
+    <div id="alert-banner-container" class="space-y-2"></div>
+
+    <!-- ==================== 分頁 1：櫥櫃清單 ==================== -->
+    <section id="view-inventory" class="space-y-4">
+      <!-- 搜尋與篩選列 -->
+      <div class="bg-white rounded-2xl p-3 card-shadow space-y-2.5">
+        <div class="relative">
+          <input id="search-input" type="text" oninput="renderAll()" placeholder="搜尋物品名稱、條碼、品牌或備註..." class="w-full pl-9 pr-4 py-2 bg-stone-100 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <svg class="w-4 h-4 text-stone-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+          </svg>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <select id="filter-category" onchange="renderAll()" class="bg-stone-100 text-stone-700 rounded-lg px-2.5 py-1.5 focus:outline-none">
+            <option value="">全部分類</option>
+          </select>
+          <select id="filter-status" onchange="renderAll()" class="bg-stone-100 text-stone-700 rounded-lg px-2.5 py-1.5 focus:outline-none">
+            <option value="all">全部狀態</option>
+            <option value="low">低庫存 / 缺貨</option>
+            <option value="expiring">快過期 / 已過期</option>
+          </select>
+          <span id="item-count-label" class="ml-auto text-stone-400">共 0 項</span>
+        </div>
+      </div>
+
+      <!-- 櫥櫃橫向卡片（含外觀縮圖） -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-semibold text-stone-500 uppercase tracking-wider">選擇櫥櫃位置（點擊照片可放大）</h2>
+          <button onclick="openCabinetModal()" class="text-xs text-amber-700 hover:underline font-medium">＋ 管理櫥櫃 / 拍外觀照</button>
+        </div>
+        <div id="cabinet-pills" class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1"></div>
+      </div>
+
+      <!-- 物品卡片列表 -->
+      <div id="inventory-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== 分頁 2：效期提醒專區 ==================== -->
+    <section id="view-expiry" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-3.5 card-shadow space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-stone-800">⏰ 快過期與已過期物品搜尋</h2>
+            <p class="text-xs text-stone-500">優先消耗即期品，減少家庭食物與日用品浪費</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="expiry-search" type="text" oninput="renderExpiryView()" placeholder="搜尋品名或備註..." class="bg-stone-100 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500" />
+          <select id="expiry-cabinet-filter" onchange="renderExpiryView()" class="bg-stone-100 rounded-xl px-3 py-2 text-sm text-stone-700 focus:outline-none">
+            <option value="">全部櫥櫃</option>
+          </select>
+          <select id="expiry-range-filter" onchange="renderExpiryView()" class="bg-stone-100 rounded-xl px-3 py-2 text-sm text-stone-700 focus:outline-none">
+            <option value="30">30 天內到期（含已過期）</option>
+            <option value="expired">僅顯示已過期</option>
+            <option value="7">7 天內急迫到期</option>
+            <option value="all_dated">所有有設定效期物品</option>
+          </select>
+        </div>
+      </div>
+      <div id="expiry-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== 分頁 3：採購提醒與網路比價 ==================== -->
+    <section id="view-shopping" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-3.5 card-shadow space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-stone-800">🛒 用完補貨提醒與網路比價</h2>
+            <p class="text-xs text-stone-500">庫存歸零或低於警戒值自動列入，支援一鍵多平台比價與參考入手價</p>
+          </div>
+          <button onclick="openAddShoppingModal()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium px-3 py-2 rounded-xl">
+            ＋ 手動加待買
+          </button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <input id="shopping-search" type="text" oninput="renderShoppingView()" placeholder="搜尋待買商品或常買通路..." class="flex-1 min-w-[180px] bg-stone-100 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <select id="shopping-store-filter" onchange="renderShoppingView()" class="bg-stone-100 rounded-xl px-3 py-2 text-sm text-stone-700 focus:outline-none">
+            <option value="">全部購買通路</option>
+          </select>
+        </div>
+      </div>
+      <div id="shopping-list" class="space-y-3"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 視窗：新增 / 編輯物品 ==================== -->
+  <div id="item-modal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <h3 id="item-modal-title" class="text-lg font-bold text-stone-800">新增櫥櫃物品</h3>
+        <button onclick="closeModal('item-modal')" class="text-stone-400 hover:text-stone-700 text-xl px-2">✕</button>
+      </div>
+
+      <form id="item-form" onsubmit="saveItem(event)" class="space-y-3 text-sm">
+        <input type="hidden" id="item-id" />
+
+        <!-- 條碼列 -->
+        <div class="flex gap-2">
+          <div class="flex-1">
+            <label class="block text-xs font-medium text-stone-600 mb-1">商品條碼（選填）</label>
+            <div class="flex gap-1.5">
+              <input id="item-barcode" type="text" placeholder="掃描或輸入條碼" class="flex-1 bg-stone-100 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+              <button type="button" onclick="lookupBarcodeFromInput()" class="px-3 py-2 bg-stone-200 hover:bg-stone-300 rounded-xl text-xs font-medium shrink-0">查詢</button>
+            </div>
+          </div>
+          <div class="flex items-end">
+            <button type="button" onclick="closeModal('item-modal'); openScannerModal();" class="px-3 py-2 bg-emerald-600 text-white rounded-xl text-xs font-medium h-[38px]">📷 掃碼</button>
+          </div>
+        </div>
+
+        <!-- 物品名稱 -->
+        <div>
+          <label class="block text-xs font-medium text-stone-600 mb-1">物品名稱 *</label>
+          <input id="item-name" type="text" required placeholder="例如：義美無糖豆漿、廚房紙巾" class="w-full bg-stone-100 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        </div>
+
+        <!-- 櫥櫃與分類 -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">存放櫥櫃 *</label>
+            <select id="item-cabinet" required class="w-full bg-stone-100 rounded-xl px-3 py-2 focus:outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">物品分類</label>
+            <input id="item-category" list="category-suggestions" placeholder="例如：乾貨糧食" class="w-full bg-stone-100 rounded-xl px-3 py-2 focus:outline-none" />
+            <datalist id="category-suggestions">
+              <option value="乾貨糧食">
+              <option value="飲料沖泡">
+              <option value="調味醬料">
+              <option value="醫藥保健">
+              <option value="清潔日用">
+              <option value="五金雜貨">
+            </datalist>
+          </div>
+        </div>
+
+        <!-- 數量、單位、警戒值 -->
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">目前數量 *</label>
+            <input id="item-qty" type="number" step="0.5" min="0" value="1" required class="w-full bg-stone-100 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">單位</label>
+            <input id="item-unit" type="text" value="個" placeholder="包/瓶/盒" class="w-full bg-stone-100 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">低庫存警戒</label>
+            <input id="item-min-qty" type="number" min="0" value="1" class="w-full bg-stone-100 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+
+        <!-- 有效期限與補貨設定 -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">有效期限（選填）</label>
+            <input id="item-expiry" type="date" class="w-full bg-stone-100 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">常買通路（比價備忘）</label>
+            <input id="item-store" type="text" placeholder="例如：全聯、好市多、momo" class="w-full bg-stone-100 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+
+        <!-- 參考入手價與自動採購提醒 -->
+        <div class="grid grid-cols-2 gap-2.5 items-center">
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">上次入手參考價（元）</label>
+            <input id="item-price" type="number" min="0" step="1" placeholder="例如：129" class="w-full bg-stone-100 rounded-xl px-3 py-2" />
+          </div>
+          <label class="flex items-center gap-2 pt-4 cursor-pointer select-none">
+            <input id="item-auto-restock" type="checkbox" checked class="w-4 h-4 accent-amber-600 rounded" />
+            <span class="text-xs text-stone-700">用完或低庫存自動加入採購提醒</span>
+          </label>
+        </div>
+
+        <!-- 物品縮圖與拍照 -->
+        <div class="bg-stone-50 border border-stone-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-stone-700">物品縮圖（網路帶入或拍照提供）</span>
+            <div class="flex gap-1.5">
+              <label class="cursor-pointer bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-medium px-2.5 py-1 rounded-lg">
+                📷 拍照 / 選圖
+                <input type="file" accept="image/*" capture="environment" onchange="handleItemPhotoUpload(event)" class="hidden" />
+              </label>
+              <button type="button" onclick="clearItemPhoto()" class="text-xs text-stone-400 hover:text-rose-600 px-1.5">清除</button>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <img id="item-photo-preview" src="" alt="" class="hidden w-16 h-16 rounded-xl object-cover border border-stone-200 bg-white" />
+            <div id="item-photo-placeholder" class="w-16 h-16 rounded-xl border border-dashed border-stone-300 flex items-center justify-center text-[11px] text-stone-400 text-center p-1">
+              無網路照片<br>可拍照提供
+            </div>
+            <input id="item-image-url" type="text" oninput="syncItemPhotoPreview()" placeholder="或貼上網路圖片網址..." class="flex-1 bg-white border border-stone-200 rounded-lg px-2.5 py-1.5 text-xs" />
+          </div>
+        </div>
+
+        <!-- 備註 -->
+        <div>
+          <label class="block text-xs font-medium text-stone-600 mb-1">備註</label>
+          <input id="item-notes" type="text" placeholder="例如：放在第二層左側、已開封" class="w-full bg-stone-100 rounded-xl px-3 py-2" />
+        </div>
+
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="closeModal('item-modal')" class="flex-1 py-2.5 rounded-xl bg-stone-100 text-stone-700 font-medium">取消</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold shadow-sm">儲存物品並記憶條碼</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 視窗：條碼掃描 ==================== -->
+  <div id="scanner-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-stone-800">📷 掃描商品條碼</h3>
+        <button onclick="closeScannerModal()" class="text-stone-400 hover:text-stone-700 text-xl px-2">✕</button>
+      </div>
+
+      <div id="scanner-env-warning" class="hidden bg-amber-50 border border-amber-200 text-amber-800 text-xs p-2.5 rounded-xl leading-relaxed"></div>
+
+      <div id="qr-reader" class="w-full overflow-hidden rounded-xl bg-stone-900 min-h-[220px] flex items-center justify-center text-stone-400 text-xs">
+        正在準備相機...
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="startCameraScanner()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium py-2 px-3 rounded-xl">
+          🔄 重新請求相機權限
+        </button>
+        <label class="flex-1 cursor-pointer bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-medium py-2 px-3 rounded-xl text-center">
+          🖼️ 拍照 / 選條碼圖辨識
+          <input type="file" accept="image/*" capture="environment" onchange="scanBarcodeFromImage(event)" class="hidden" />
+        </label>
+      </div>
+
+      <div class="border-t border-stone-100 pt-2.5">
+        <label class="block text-xs text-stone-500 mb-1">相機無法開啟時，可直接輸入條碼數字：</label>
+        <div class="flex gap-2">
+          <input id="manual-barcode-input" type="text" placeholder="輸入條碼例如 4710126003897" class="flex-1 bg-stone-100 rounded-xl px-3 py-2 text-sm" />
+          <button type="button" onclick="handleScannedBarcode(document.getElementById('manual-barcode-input').value.trim())" class="bg-amber-600 text-white text-xs font-semibold px-4 rounded-xl">確認</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 視窗：櫥櫃管理與外觀照片 ==================== -->
+  <div id="cabinet-modal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <h3 class="text-lg font-bold text-stone-800">🚪 櫥櫃管理與外觀照片</h3>
+        <button onclick="closeModal('cabinet-modal')" class="text-stone-400 hover:text-stone-700 text-xl px-2">✕</button>
+      </div>
+
+      <form onsubmit="addCabinet(event)" class="bg-stone-50 p-3 rounded-xl space-y-2.5 text-sm">
+        <div class="font-semibold text-xs text-stone-700">新增櫥櫃／存放區</div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="new-cab-name" type="text" required placeholder="名稱（如：廚房上櫃）" class="bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm" />
+          <input id="new-cab-zone" type="text" placeholder="區域（如：廚房、浴室）" class="bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <label class="cursor-pointer bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-medium px-3 py-2 rounded-xl">
+            📷 拍攝／選擇櫥櫃外觀照
+            <input id="new-cab-photo-input" type="file" accept="image/*" capture="environment" onchange="previewNewCabinetPhoto(event)" class="hidden" />
+          </label>
+          <span id="new-cab-photo-status" class="text-xs text-stone-400">尚未選擇照片</span>
+          <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-4 py-2 rounded-xl">新增櫥櫃</button>
+        </div>
+      </form>
+
+      <div id="cabinet-manage-list" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 視窗：網路比價與採購確認 ==================== -->
+  <div id="compare-modal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-2.5">
+        <h3 class="text-base font-bold text-stone-800">🔍 網路比價與參考價</h3>
+        <button onclick="closeModal('compare-modal')" class="text-stone-400 hover:text-stone-700 text-xl px-2">✕</button>
+      </div>
+      <div id="compare-modal-body" class="space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 視窗：資料備份與商品記憶庫 ==================== -->
+  <div id="data-modal" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl p-5 space-y-4 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-2.5">
+        <h3 class="text-base font-bold text-stone-800">💾 資料分享、備份與商品記憶庫</h3>
+        <button onclick="closeModal('data-modal')" class="text-stone-400 hover:text-stone-700 text-xl px-2">✕</button>
+      </div>
+      <p class="text-xs text-stone-500 leading-relaxed">
+        目前資料儲存在此裝置瀏覽器中。您可以匯出 JSON 檔案傳給家人匯入，或作為日常資料備份。
+      </p>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="exportDataJSON()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold py-2.5 rounded-xl">⬇️ 匯出 JSON 備份</button>
+        <label class="cursor-pointer bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold py-2.5 rounded-xl text-center">
+          ⬆️ 匯入 JSON 資料
+          <input type="file" accept=".json,application/json" onchange="importDataJSON(event)" class="hidden" />
+        </label>
+      </div>
+      <div class="border-t border-stone-100 pt-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-stone-700">家庭商品記憶庫（已記憶條碼）</span>
+          <span id="catalog-count" class="text-xs text-stone-400">0 筆</span>
+        </div>
+        <div id="catalog-list" class="space-y-1.5 max-h-48 overflow-y-auto text-xs"></div>
+      </div>
+      <div class="border-t border-stone-100 pt-3 flex justify-between items-center">
+        <button onclick="resetDemoData()" class="text-xs text-stone-500 hover:text-amber-700 underline">還原預設示範資料</button>
+        <button onclick="closeModal('data-modal')" class="px-4 py-1.5 bg-stone-800 text-white text-xs rounded-xl">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 視窗：圖片放大燈箱 ==================== -->
+  <div id="lightbox-modal" onclick="closeModal('lightbox-modal')" class="fixed inset-0 z-50 hidden bg-black/85 flex flex-col items-center justify-center p-4">
+    <img id="lightbox-img" src="" alt="" class="max-w-full max-h-[78vh] rounded-2xl object-contain shadow-2xl" />
+    <p id="lightbox-caption" class="text-white text-sm font-medium mt-3 text-center"></p>
+    <span class="text-stone-400 text-xs mt-1">點擊任意處關閉</span>
+  </div>
+
+  <!-- 提示訊息 Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-stone-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <script>
+    const STORAGE_KEY = 'household_inventory_v2';
+    let state = {
+      cabinets: [],
+      items: [],
+      catalog: {},
+      selectedCabinet: 'all',
+      activeTab: 'inventory'
+    };
+    let newCabinetPhotoTemp = '';
+    let html5QrScanner = null;
+
+    function getRelativeDate(offsetDays) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d.toISOString().split('T')[0];
+    }
+
+    function getDefaultState() {
+      return {
+        selectedCabinet: 'all',
+        activeTab: 'inventory',
+        cabinets: [
+          { id: 'cab-1', name: '廚房上櫃', zone: '廚房', photo_url: '', photo_updated_at: '' },
+          { id: 'cab-2', name: '乾貨與零食抽屜', zone: '廚房', photo_url: '', photo_updated_at: '' },
+          { id: 'cab-3', name: '浴室儲物櫃', zone: '浴室', photo_url: '', photo_updated_at: '' },
+          { id: 'cab-4', name: '玄關醫藥箱', zone: '客廳', photo_url: '', photo_updated_at: '' }
+        ],
+        items: [
+          {
+            id: 'item-1',
+            cabinetId: 'cab-1',
+            name: '義美無糖高纖豆漿 1000ml',
+            category: '飲料沖泡',
+            barcode: '4710126003897',
+            quantity: 1,
+            unit: '瓶',
+            minQuantity: 2,
+            expiryDate: getRelativeDate(4),
+            preferredStore: '全聯',
+            lastPrice: 65,
+            autoRestock: true,
+            needRestock: true,
+            imageUrl: '',
+            notes: '早餐常備，快到期優先喝完'
+          },
+          {
+            id: 'item-2',
+            cabinetId: 'cab-2',
+            name: '日清杯麵 海鮮風味',
+            category: '乾貨糧食',
+            barcode: '4902105003374',
+            quantity: 3,
+            unit: '杯',
+            minQuantity: 2,
+            expiryDate: getRelativeDate(18),
+            preferredStore: '家樂福',
+            lastPrice: 49,
+            autoRestock: true,
+            needRestock: false,
+            imageUrl: '',
+            notes: '宵夜備品'
+          },
+          {
+            id: 'item-3',
+            cabinetId: 'cab-3',
+            name: '茶樹舒緩沐浴露補充包',
+            category: '清潔日用',
+            barcode: '4710018123456',
+            quantity: 0,
+            unit: '包',
+            minQuantity: 1,
+            expiryDate: '',
+            preferredStore: 'momo購物網',
+            lastPrice: 139,
+            autoRestock: true,
+            needRestock: true,
+            imageUrl: '',
+            notes: '已用完，需要補貨比價'
+          },
+          {
+            id: 'item-4',
+            cabinetId: 'cab-4',
+            name: '綜合維他命發泡錠',
+            category: '醫藥保健',
+            barcode: '4005808123456',
+            quantity: 1,
+            unit: '條',
+            minQuantity: 1,
+            expiryDate: getRelativeDate(-2),
+            preferredStore: '屈臣氏',
+            lastPrice: 199,
+            autoRestock: true,
+            needRestock: false,
+            imageUrl: '',
+            notes: '請確認是否已過期'
+          }
+        ],
+        catalog: {
+          '4710126003897': {
+            name: '義美無糖高纖豆漿 1000ml',
+            category: '飲料沖泡',
+            defaultCabinetId: 'cab-1',
+            unit: '瓶',
+            minQuantity: 2,
+            preferredStore: '全聯',
+            lastPrice: 65,
+            imageUrl: ''
+          },
+          '4710018123456': {
+            name: '茶樹舒緩沐浴露補充包',
+            category: '清潔日用',
+            defaultCabinetId: 'cab-3',
+            unit: '包',
+            minQuantity: 1,
+            preferredStore: 'momo購物網',
+            lastPrice: 139,
+            imageUrl: ''
+          }
+        }
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...getDefaultState(), ...parsed };
+        } else {
+          state = getDefaultState();
+          saveState();
+        }
+      } catch (e) {
+        state = getDefaultState();
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function getDaysUntilExpiry(expiryDate) {
+      if (!expiryDate) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(expiryDate + 'T00:00:00');
+      return Math.round((target - today) / (1000 * 60 * 60 * 24));
+    }
+
+    function isShoppingItem(item) {
+      if (item.needRestock) return true;
+      if (item.autoRestock !== false && (Number(item.quantity) <= 0 || Number(item.quantity) <= Number(item.minQuantity || 0))) {
+        return true;
+      }
+      return false;
+    }
+
+    // 圖片壓縮工具（避免 localStorage 容量爆滿）
+    function compressImageFile(file, maxSize = 640, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let w = img.width;
+            let h = img.height;
+            if (w > maxSize || h > maxSize) {
+              if (w > h) {
+                h = Math.round((h * maxSize) / w);
+                w = maxSize;
+              } else {
+                w = Math.round((w * maxSize) / h);
+                h = maxSize;
+              }
+            }
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['inventory', 'expiry', 'shopping'].forEach(t => {
+        const btn = document.getElementById('tab-' + t);
+        const view = document.getElementById('view-' + t);
+        if (t === tab) {
+          btn.className = 'flex-1 py-1.5 px-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-stone-800 shadow-sm transition flex items-center justify-center gap-1';
+          view.classList.remove('hidden');
+        } else {
+          btn.className = 'flex-1 py-1.5 px-2 rounded-lg text-xs sm:text-sm font-medium text-stone-600 hover:text-stone-900 transition flex items-center justify-center gap-1';
+          view.classList.add('hidden');
+        }
+      });
+      renderAll();
+    }
+
+    function renderAll() {
+      updateBadgesAndBanners();
+      populateFilters();
+      renderCabinetPills();
+      renderInventoryList();
+      renderExpiryView();
+      renderShoppingView();
+    }
+
+    function updateBadgesAndBanners() {
+      const expiringItems = state.items.filter(it => {
+        const d = getDaysUntilExpiry(it.expiryDate);
+        return d !== null && d <= 7;
+      });
+      const shoppingItems = state.items.filter(isShoppingItem);
+
+      const expBadge = document.getElementById('badge-expiry');
+      if (expiringItems.length > 0) {
+        expBadge.textContent = expiringItems.length;
+        expBadge.classList.remove('hidden');
+      } else {
+        expBadge.classList.add('hidden');
+      }
+
+      const shopBadge = document.getElementById('badge-shopping');
+      if (shoppingItems.length > 0) {
+        shopBadge.textContent = shoppingItems.length;
+        shopBadge.classList.remove('hidden');
+      } else {
+        shopBadge.classList.add('hidden');
+      }
+
+      const bannerContainer = document.getElementById('alert-banner-container');
+      let banners = '';
+      if (expiringItems.length > 0 && state.activeTab !== 'expiry') {
+        banners += `
+          <div onclick="switchTab('expiry')" class="cursor-pointer bg-rose-50 border border-rose-200 text-rose-800 px-3.5 py-2.5 rounded-2xl flex items-center justify-between text-xs sm:text-sm">
+            <span>⏰ 有 <strong>${expiringItems.length}</strong> 項物品已過期或 7 天內即將到期，點擊立即檢視</span>
+            <span class="font-bold underline shrink-0 ml-2">查看 →</span>
+          </div>`;
+      }
+      if (shoppingItems.length > 0 && state.activeTab !== 'shopping') {
+        banners += `
+          <div onclick="switchTab('shopping')" class="cursor-pointer bg-amber-50 border border-amber-200 text-amber-900 px-3.5 py-2.5 rounded-2xl flex items-center justify-between text-xs sm:text-sm">
+            <span>🛒 目前有 <strong>${shoppingItems.length}</strong> 項物品已用完或低庫存待採購，點擊前往網路比價</span>
+            <span class="font-bold underline shrink-0 ml-2">去比價 →</span>
+          </div>`;
+      }
+      bannerContainer.innerHTML = banners;
+    }
+
+    function populateFilters() {
+      const categories = [...new Set(state.items.map(i => i.category).filter(Boolean))];
+      const catSel = document.getElementById('filter-category');
+      const curCat = catSel.value;
+      catSel.innerHTML = '<option value="">全部分類</option>' + categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      catSel.value = curCat;
+
+      const expCabSel = document.getElementById('expiry-cabinet-filter');
+      const curExpCab = expCabSel.value;
+      expCabSel.innerHTML = '<option value="">全部櫥櫃</option>' + state.cabinets.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      expCabSel.value = curExpCab;
+
+      const stores = [...new Set(state.items.map(i => i.preferredStore).filter(Boolean))];
+      const storeSel = document.getElementById('shopping-store-filter');
+      const curStore = storeSel.value;
+      storeSel.innerHTML = '<option value="">全部購買通路</option>' + stores.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+      storeSel.value = curStore;
+    }
+
+    function renderCabinetPills() {
+      const container = document.getElementById('cabinet-pills');
+      const allCount = state.items.length;
+      let html = `
+        <button onclick="selectCabinet('all')" class="shrink-0 flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border transition ${state.selectedCabinet === 'all' ? 'bg-amber-600 text-white border-amber-600 shadow-sm' : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'}">
+          <div class="w-10 h-10 rounded-xl ${state.selectedCabinet === 'all' ? 'bg-amber-500' : 'bg-stone-100'} flex items-center justify-center text-lg">🏠</div>
+          <div class="text-left">
+            <div class="text-xs font-bold">全部櫥櫃</div>
+            <div class="text-[11px] opacity-80">${allCount} 項物品</div>
+          </div>
+        </button>
+      `;
+
+      state.cabinets.forEach(cab => {
+        const count = state.items.filter(i => i.cabinetId === cab.id).length;
+        const active = state.selectedCabinet === cab.id;
+        const thumbHtml = cab.photo_url
+          ? `<img src="${cab.photo_url}" onclick="event.stopPropagation(); openLightbox('${cab.photo_url}', '${escapeHtml(cab.name)}（${escapeHtml(cab.zone || '未分區')}）')" alt="${escapeHtml(cab.name)}" class="w-11 h-11 rounded-xl object-cover border border-black/10 shrink-0" />`
+          : `<div class="w-11 h-11 rounded-xl ${active ? 'bg-amber-500 text-white' : 'bg-stone-100 text-stone-400'} flex flex-col items-center justify-center text-[10px] leading-tight shrink-0"><span>🚪</span><span>無照片</span></div>`;
+
+        html += `
+          <div onclick="selectCabinet('${cab.id}')" class="cursor-pointer shrink-0 flex items-center gap-2.5 px-3 py-2 rounded-2xl border transition ${active ? 'bg-amber-600 text-white border-amber-600 shadow-sm' : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50'}">
+            ${thumbHtml}
+            <div class="text-left pr-1">
+              <div class="text-xs font-bold whitespace-nowrap">${escapeHtml(cab.name)}</div>
+              <div class="text-[11px] opacity-80 whitespace-nowrap">${escapeHtml(cab.zone || '一般')}・${count} 項</div>
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function selectCabinet(cabId) {
+      state.selectedCabinet = cabId;
+      renderAll();
+    }
+
+    function renderInventoryList() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const cat = document.getElementById('filter-category').value;
+      const status = document.getElementById('filter-status').value;
+
+      const filtered = state.items.filter(item => {
+        if (state.selectedCabinet !== 'all' && item.cabinetId !== state.selectedCabinet) return false;
+        if (cat && item.category !== cat) return false;
+        if (q) {
+          const hay = `${item.name} ${item.barcode || ''} ${item.category || ''} ${item.notes || ''} ${item.preferredStore || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (status === 'low') {
+          return Number(item.quantity) <= Number(item.minQuantity || 0);
+        }
+        if (status === 'expiring') {
+          const d = getDaysUntilExpiry(item.expiryDate);
+          return d !== null && d <= 14;
+        }
+        return true;
+      });
+
+      document.getElementById('item-count-label').textContent = `共 ${filtered.length} 項`;
+      const list = document.getElementById('inventory-list');
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-stone-400 text-sm card-shadow">找不到符合條件的櫥櫃物品，可點右上角「＋ 新增」或「掃碼入庫」。</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(item => buildItemCardHTML(item)).join('');
+    }
+
+    function buildItemCardHTML(item) {
+      const cab = state.cabinets.find(c => c.id === item.cabinetId) || { name: '未指定櫥櫃', photo_url: '' };
+      const days = getDaysUntilExpiry(item.expiryDate);
+      const isLow = Number(item.quantity) <= Number(item.minQuantity || 0);
+      const isOut = Number(item.quantity) <= 0;
+
+      let expiryBadge = '';
+      if (days !== null) {
+        if (days < 0) {
+          expiryBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">⛔ 已過期 (${item.expiryDate})</span>`;
+        } else if (days <= 7) {
+          expiryBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">⏰ 剩 ${days} 天到期 (${item.expiryDate})</span>`;
+        } else {
+          expiryBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs bg-stone-100 text-stone-600">效期 ${item.expiryDate}</span>`;
+        }
+      }
+
+      const cabMiniThumb = cab.photo_url
+        ? `<img src="${cab.photo_url}" onclick="openLightbox('${cab.photo_url}', '${escapeHtml(cab.name)}')" class="w-4 h-4 rounded object-cover inline-block mr-1 cursor-pointer border border-stone-300" />`
+        : '';
+
+      const itemThumbBlock = item.imageUrl
+        ? `<div class="w-20 h-20 rounded-xl overflow-hidden border border-stone-200 shrink-0 relative group bg-stone-50">
+            <img src="${item.imageUrl}" onclick="openLightbox('${item.imageUrl}', '${escapeHtml(item.name)}')" alt="${escapeHtml(item.name)}" class="w-full h-full object-cover cursor-pointer" />
+            <label title="更換照片" class="cursor-pointer absolute bottom-1 right-1 bg-black/65 text-white text-[10px] px-1.5 py-0.5 rounded-md">📷
+              <input type="file" accept="image/*" capture="environment" onchange="quickUploadItemPhoto('${item.id}', event)" class="hidden" />
+            </label>
+          </div>`
+        : `<label class="cursor-pointer w-20 h-20 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 hover:bg-amber-100/70 shrink-0 flex flex-col items-center justify-center text-center p-1.5 transition">
+            <span class="text-base">📷</span>
+            <span class="text-[10px] font-medium text-amber-800 leading-tight mt-0.5">無網路照片<br>可拍照提供</span>
+            <input type="file" accept="image/*" capture="environment" onchange="quickUploadItemPhoto('${item.id}', event)" class="hidden" />
+          </label>`;
+
+      return `
+        <div class="bg-white rounded-2xl p-4 card-shadow border ${isOut ? 'border-rose-200 bg-rose-50/20' : 'border-transparent'}">
+          <div class="flex justify-between gap-3">
+            <div class="min-w-0 flex-1 space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-bold text-base text-stone-800 leading-snug">${escapeHtml(item.name)}</h3>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button onclick="openCompareModal('${item.id}')" title="網路比價" class="p-1.5 rounded-lg text-stone-500 hover:bg-amber-50 hover:text-amber-700 text-xs">🔍 比價</button>
+                  <button onclick="openItemModal('${item.id}')" title="編輯" class="p-1.5 rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700">✏️</button>
+                  <button onclick="deleteItem('${item.id}')" title="刪除" class="p-1.5 rounded-lg text-stone-400 hover:bg-rose-50 hover:text-rose-600">🗑️</button>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-medium">
+                  ${cabMiniThumb}📍 ${escapeHtml(cab.name)}
+                </span>
+                ${item.category ? `<span class="px-2 py-0.5 rounded-md bg-stone-100 text-stone-600">${escapeHtml(item.category)}</span>` : ''}
+                ${isOut ? `<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white font-semibold">已用完・待補貨</span>` : (isLow ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">🔔 低庫存 (警戒 ${item.minQuantity})</span>` : '')}
+                ${expiryBadge}
+              </div>
+
+              ${item.notes ? `<p class="text-xs text-stone-500">📝 ${escapeHtml(item.notes)}</p>` : ''}
+              <div class="flex flex-wrap items-center gap-3 text-[11px] text-stone-400">
+                ${item.barcode ? `<span>條碼：${escapeHtml(item.barcode)}</span>` : ''}
+                ${item.preferredStore ? `<span>常買：${escapeHtml(item.preferredStore)}</span>` : ''}
+                ${item.lastPrice ? `<span>參考價：$${item.lastPrice}</span>` : ''}
+              </div>
+            </div>
+
+            ${itemThumbBlock}
+          </div>
+
+          <div class="mt-3 pt-2.5 border-t border-stone-100 flex items-center justify-between">
+            <div class="text-sm text-stone-600">
+              存量 <strong class="text-xl ${isOut ? 'text-rose-600' : 'text-amber-700'} mx-0.5">${item.quantity}</strong> ${escapeHtml(item.unit || '個')}
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="toggleRestockFlag('${item.id}')" class="text-xs px-2.5 py-1.5 rounded-xl border ${isShoppingItem(item) ? 'bg-amber-50 border-amber-300 text-amber-800 font-medium' : 'border-stone-200 text-stone-500 hover:bg-stone-50'}">
+                ${isShoppingItem(item) ? '🛒 已在待買' : '＋ 待買'}
+              </button>
+              <button onclick="adjustQuantity('${item.id}', -1)" class="w-9 h-9 rounded-full border border-stone-200 hover:bg-stone-100 active:scale-95 flex items-center justify-center text-lg font-bold text-stone-700">−</button>
+              <button onclick="adjustQuantity('${item.id}', 1)" class="w-9 h-9 rounded-full bg-amber-500 hover:bg-amber-600 active:scale-95 flex items-center justify-center text-lg font-bold text-white shadow-xs">＋</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function adjustQuantity(id, delta) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      const next = Math.max(0, Number(item.quantity) + delta);
+      item.quantity = next;
+      if (next === 0 && item.autoRestock !== false) {
+        item.needRestock = true;
+        showToast(`「${item.name}」已用完，已自動加入採購比價提醒！`);
+      } else if (delta > 0 && next > Number(item.minQuantity || 0)) {
+        item.needRestock = false;
+      }
+      saveState();
+      renderAll();
+    }
+
+    function toggleRestockFlag(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.needRestock = !isShoppingItem(item);
+      saveState();
+      renderAll();
+      showToast(item.needRestock ? `已加入「${item.name}」到採購清單` : `已從採購清單移除`);
+    }
+
+    // ==================== 效期提醒專區 ====================
+    function renderExpiryView() {
+      const q = document.getElementById('expiry-search').value.trim().toLowerCase();
+      const cabId = document.getElementById('expiry-cabinet-filter').value;
+      const range = document.getElementById('expiry-range-filter').value;
+
+      const list = state.items
+        .map(it => ({ item: it, days: getDaysUntilExpiry(it.expiryDate) }))
+        .filter(({ item, days }) => {
+          if (days === null) return false;
+          if (cabId && item.cabinetId !== cabId) return false;
+          if (q && !`${item.name} ${item.notes || ''}`.toLowerCase().includes(q)) return false;
+          if (range === 'expired') return days < 0;
+          if (range === '7') return days <= 7;
+          if (range === '30') return days <= 30;
+          return true;
+        })
+        .sort((a, b) => a.days - b.days);
+
+      const container = document.getElementById('expiry-list');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-stone-400 text-sm card-shadow">目前篩選範圍內沒有快過期或已過期物品 🎉</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(({ item, days }) => {
+        const cab = state.cabinets.find(c => c.id === item.cabinetId) || { name: '未指定' };
+        const statusTag = days < 0
+          ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-600 text-white">已過期 ${Math.abs(days)} 天</span>`
+          : (days <= 7
+            ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500 text-white">剩 ${days} 天到期</span>`
+            : `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-stone-200 text-stone-700">剩 ${days} 天到期</span>`);
+
+        return `
+          <div class="bg-white rounded-2xl p-4 card-shadow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                ${statusTag}
+                <span class="font-bold text-stone-800">${escapeHtml(item.name)}</span>
+              </div>
+              <div class="text-xs text-stone-500">
+                📍 ${escapeHtml(cab.name)} ・ 有效期限：<strong>${item.expiryDate}</strong> ・ 目前存量：<strong>${item.quantity} ${escapeHtml(item.unit || '個')}</strong>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="openItemModal('${item.id}')" class="px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-medium text-stone-700">改效期</button>
+              <button onclick="consumeExpiredItem('${item.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">已用完 / 清理</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function consumeExpiredItem(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.quantity = 0;
+      if (item.autoRestock !== false) item.needRestock = true;
+      saveState();
+      renderAll();
+      showToast(`已將「${item.name}」標記用完並轉入待採購清單`);
+    }
+
+    // ==================== 採購提醒與網路比價 ====================
+    function renderShoppingView() {
+      const q = document.getElementById('shopping-search').value.trim().toLowerCase();
+      const storeFilter = document.getElementById('shopping-store-filter').value;
+
+      const list = state.items.filter(item => {
+        if (!isShoppingItem(item)) return false;
+        if (storeFilter && item.preferredStore !== storeFilter) return false;
+        if (q && !`${item.name} ${item.preferredStore || ''} ${item.category || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const container = document.getElementById('shopping-list');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-stone-400 text-sm card-shadow">目前沒有待補貨商品！物品數量降為 0 時會自動出現在這裡。</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(item => {
+        const cab = state.cabinets.find(c => c.id === item.cabinetId) || { name: '未指定' };
+        return `
+          <div class="bg-white rounded-2xl p-4 card-shadow space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-full text-xs font-bold ${Number(item.quantity) === 0 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'}">
+                    ${Number(item.quantity) === 0 ? '已用完 (0)' : `低庫存 (剩 ${item.quantity})`}
+                  </span>
+                  <h3 class="font-bold text-stone-800">${escapeHtml(item.name)}</h3>
+                </div>
+                <div class="text-xs text-stone-500 mt-1 flex flex-wrap gap-3">
+                  <span>📍 放回：${escapeHtml(cab.name)}</span>
+                  <span>🏪 常買通路：<strong>${escapeHtml(item.preferredStore || '未設定')}</strong></span>
+                  <span>💰 上次參考價：<strong>${item.lastPrice ? '$' + item.lastPrice : '尚無紀錄'}</strong></span>
+                </div>
+              </div>
+              <button onclick="dismissShoppingItem('${item.id}')" class="text-xs text-stone-400 hover:text-stone-700 shrink-0">暫不購買</button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-stone-100">
+              <button onclick="openCompareModal('${item.id}')" class="flex-1 sm:flex-none bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl">
+                🔍 一鍵網路比價
+              </button>
+              <button onclick="restockPurchasedItem('${item.id}')" class="flex-1 sm:flex-none bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl">
+                ✅ 已買回並入庫 (+1)
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function dismissShoppingItem(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.needRestock = false;
+      item.autoRestock = false;
+      saveState();
+      renderAll();
+      showToast(`已將「${item.name}」移出採購提醒`);
+    }
+
+    function restockPurchasedItem(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      item.quantity = Number(item.quantity || 0) + 1;
+      item.needRestock = false;
+      item.autoRestock = true;
+      saveState();
+      renderAll();
+      showToast(`已將「${item.name}」入庫，目前存量 ${item.quantity} ${item.unit || '個'}`);
+    }
+
+    function openAddShoppingModal() {
+      openItemModal();
+      document.getElementById('item-qty').value = 0;
+      document.getElementById('item-auto-restock').checked = true;
+    }
+
+    function openCompareModal(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      const kw = encodeURIComponent(item.name);
+      const bc = item.barcode ? encodeURIComponent(item.barcode) : '';
+
+      const platforms = [
+        { name: 'BigGo 比價網', url: `https://biggo.com.tw/s/${kw}/`, desc: '跨平台綜合比價' },
+        { name: 'Feebee 飛比價格', url: `https://feebee.com.tw/s/${kw}`, desc: '各大電商即時價格' },
+        { name: 'momo 購物網', url: `https://www.momoshop.com.tw/search/searchShop.jsp?keyword=${kw}`, desc: '日用品箱購常見優惠' },
+        { name: 'PChome 24h', url: `https://ecshweb.pchome.com.tw/search/v3.3/?q=${kw}`, desc: '快速到貨比價' },
+        { name: '蝦皮購物', url: `https://shopee.tw/search?keyword=${kw}`, desc: '比對賣場單價與免運' },
+        { name: 'Coupang 酷澎', url: `https://www.tw.coupang.com/search?q=${kw}`, desc: '火箭速配日用品比價' }
+      ];
+
+      const body = document.getElementById('compare-modal-body');
+      body.innerHTML = `
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1">
+          <div class="font-bold text-stone-800">${escapeHtml(item.name)}</div>
+          <div class="text-xs text-stone-600">
+            常買通路：<strong>${escapeHtml(item.preferredStore || '未指定')}</strong> ｜ 
+            家庭歷史參考價：<strong>${item.lastPrice ? '$' + item.lastPrice : '尚未紀錄'}</strong>
+          </div>
+          ${bc ? `<div class="text-xs text-stone-500">條碼：${escapeHtml(item.barcode)}（<a href="https://www.google.com/search?q=${bc}" target="_blank" rel="noopener" class="text-amber-700 underline">用條碼搜 Google</a>）</div>` : ''}
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          ${platforms.map(p => `
+            <a href="${p.url}" target="_blank" rel="noopener" class="block p-2.5 rounded-xl border border-stone-200 hover:border-amber-500 hover:bg-amber-50/40 transition">
+              <div class="font-bold text-xs text-stone-800">${p.name} ↗</div>
+              <div class="text-[11px] text-stone-400 mt-0.5">${p.desc}</div>
+            </a>
+          `).join('')}
+        </div>
+
+        <div class="border-t border-stone-100 pt-3 space-y-2">
+          <div class="text-xs font-semibold text-stone-700">更新這次看到的最新入手價 / 通路：</div>
+          <div class="flex gap-2">
+            <input id="quick-price-input" type="number" value="${item.lastPrice || ''}" placeholder="價格（元）" class="w-28 bg-stone-100 rounded-xl px-3 py-1.5 text-xs" />
+            <input id="quick-store-input" type="text" value="${escapeHtml(item.preferredStore || '')}" placeholder="購買通路" class="flex-1 bg-stone-100 rounded-xl px-3 py-1.5 text-xs" />
+            <button onclick="saveQuickPrice('${item.id}')" class="bg-stone-800 text-white text-xs px-3 py-1.5 rounded-xl font-medium">儲存</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('compare-modal').classList.remove('hidden');
+    }
+
+    function saveQuickPrice(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      const priceVal = document.getElementById('quick-price-input').value;
+      const storeVal = document.getElementById('quick-store-input').value.trim();
+      item.lastPrice = priceVal ? Number(priceVal) : null;
+      item.preferredStore = storeVal;
+      if (item.barcode && state.catalog[item.barcode]) {
+        state.catalog[item.barcode].lastPrice = item.lastPrice;
+        state.catalog[item.barcode].preferredStore = item.preferredStore;
+      }
+      saveState();
+      renderAll();
+      closeModal('compare-modal');
+      showToast('已更新參考入手價與通路！');
+    }
+
+    // ==================== 新增／編輯物品與縮圖 ====================
+    function openItemModal(editId = null, prefill = null) {
+      const cabSel = document.getElementById('item-cabinet');
+      cabSel.innerHTML = state.cabinets.map(c => `<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.zone || '一般')})</option>`).join('');
+
+      document.getElementById('item-form').reset();
+      document.getElementById('item-id').value = '';
+      document.getElementById('item-image-url').value = '';
+
+      if (editId) {
+        const item = state.items.find(i => i.id === editId);
+        if (!item) return;
+        document.getElementById('item-modal-title').textContent = '編輯櫥櫃物品';
+        document.getElementById('item-id').value = item.id;
+        document.getElementById('item-barcode').value = item.barcode || '';
+        document.getElementById('item-name').value = item.name;
+        document.getElementById('item-cabinet').value = item.cabinetId;
+        document.getElementById('item-category').value = item.category || '';
+        document.getElementById('item-qty').value = item.quantity;
+        document.getElementById('item-unit').value = item.unit || '個';
+        document.getElementById('item-min-qty').value = item.minQuantity ?? 1;
+        document.getElementById('item-expiry').value = item.expiryDate || '';
+        document.getElementById('item-store').value = item.preferredStore || '';
+        document.getElementById('item-price').value = item.lastPrice || '';
+        document.getElementById('item-auto-restock').checked = item.autoRestock !== false;
+        document.getElementById('item-image-url').value = item.imageUrl || '';
+        document.getElementById('item-notes').value = item.notes || '';
+      } else {
+        document.getElementById('item-modal-title').textContent = '新增櫥櫃物品';
+        if (state.selectedCabinet !== 'all') {
+          document.getElementById('item-cabinet').value = state.selectedCabinet;
+        }
+        if (prefill) {
+          if (prefill.barcode) document.getElementById('item-barcode').value = prefill.barcode;
+          if (prefill.name) document.getElementById('item-name').value = prefill.name;
+          if (prefill.category) document.getElementById('item-category').value = prefill.category;
+          if (prefill.defaultCabinetId) document.getElementById('item-cabinet').value = prefill.defaultCabinetId;
+          if (prefill.unit) document.getElementById('item-unit').value = prefill.unit;
+          if (prefill.minQuantity !== undefined) document.getElementById('item-min-qty').value = prefill.minQuantity;
+          if (prefill.preferredStore) document.getElementById('item-store').value = prefill.preferredStore;
+          if (prefill.lastPrice) document.getElementById('item-price').value = prefill.lastPrice;
+          if (prefill.imageUrl) document.getElementById('item-image-url').value = prefill.imageUrl;
+        }
+      }
+
+      syncItemPhotoPreview();
+      document.getElementById('item-modal').classList.remove('hidden');
+    }
+
+    function syncItemPhotoPreview() {
+      const url = document.getElementById('item-image-url').value.trim();
+      const img = document.getElementById('item-photo-preview');
+      const ph = document.getElementById('item-photo-placeholder');
+      if (url) {
+        img.src = url;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+      }
+    }
+
+    async function handleItemPhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageFile(file, 520, 0.72);
+        document.getElementById('item-image-url').value = dataUrl;
+        syncItemPhotoPreview();
+        showToast('已壓縮並套用物品照片');
+      } catch (e) {
+        showToast('圖片處理失敗，請重試');
+      }
+    }
+
+    function clearItemPhoto() {
+      document.getElementById('item-image-url').value = '';
+      syncItemPhotoPreview();
+    }
+
+    async function quickUploadItemPhoto(itemId, event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const item = state.items.find(i => i.id === itemId);
+      if (!item) return;
+      try {
+        const dataUrl = await compressImageFile(file, 520, 0.72);
+        item.imageUrl = dataUrl;
+        if (item.barcode && state.catalog[item.barcode]) {
+          state.catalog[item.barcode].imageUrl = dataUrl;
+        }
+        saveState();
+        renderAll();
+        showToast(`已為「${item.name}」補上照片縮圖！`);
+      } catch (e) {
+        showToast('拍照上傳失敗');
+      }
+    }
+
+    function saveItem(event) {
+      event.preventDefault();
+      const id = document.getElementById('item-id').value;
+      const barcode = document.getElementById('item-barcode').value.trim();
+      const payload = {
+        barcode,
+        name: document.getElementById('item-name').value.trim(),
+        cabinetId: document.getElementById('item-cabinet').value,
+        category: document.getElementById('item-category').value.trim() || '未分類',
+        quantity: Number(document.getElementById('item-qty').value),
+        unit: document.getElementById('item-unit').value.trim() || '個',
+        minQuantity: Number(document.getElementById('item-min-qty').value || 0),
+        expiryDate: document.getElementById('item-expiry').value,
+        preferredStore: document.getElementById('item-store').value.trim(),
+        lastPrice: document.getElementById('item-price').value ? Number(document.getElementById('item-price').value) : null,
+        autoRestock: document.getElementById('item-auto-restock').checked,
+        imageUrl: document.getElementById('item-image-url').value.trim(),
+        notes: document.getElementById('item-notes').value.trim()
+      };
+
+      if (id) {
+        const idx = state.items.findIndex(i => i.id === id);
+        if (idx !== -1) state.items[idx] = { ...state.items[idx], ...payload };
+        showToast('已更新物品資訊');
+      } else {
+        state.items.unshift({
+          id: 'item-' + Date.now(),
+          ...payload,
+          needRestock: payload.quantity === 0 && payload.autoRestock
+        });
+        showToast('已新增物品至櫥櫃');
+      }
+
+      // 同步寫入家庭商品記憶庫
+      if (barcode) {
+        state.catalog[barcode] = {
+          name: payload.name,
+          category: payload.category,
+          defaultCabinetId: payload.cabinetId,
+          unit: payload.unit,
+          minQuantity: payload.minQuantity,
+          preferredStore: payload.preferredStore,
+          lastPrice: payload.lastPrice,
+          imageUrl: payload.imageUrl
+        };
+      }
+
+      saveState();
+      closeModal('item-modal');
+      renderAll();
+    }
+
+    function deleteItem(id) {
+      const item = state.items.find(i => i.id === id);
+      if (!item) return;
+      if (!confirm(`確定要刪除「${item.name}」嗎？`)) return;
+      state.items = state.items.filter(i => i.id !== id);
+      saveState();
+      renderAll();
+      showToast('已刪除物品');
+    }
+
+    // ==================== 條碼掃描與資料庫查詢 ====================
+    function openScannerModal() {
+      document.getElementById('scanner-modal').classList.remove('hidden');
+      const warnEl = document.getElementById('scanner-env-warning');
+      if (!window.isSecureContext) {
+        warnEl.innerHTML = '⚠️ 偵測到目前非 HTTPS 加密連線（例如直接開啟本機檔案），瀏覽器可能會阻擋相機權限。建議上傳至 GitHub Pages 後使用，或先用下方「拍照辨識 / 手動輸入條碼」。';
+        warnEl.classList.remove('hidden');
+      } else {
+        warnEl.classList.add('hidden');
+      }
+      startCameraScanner();
+    }
+
+    function closeScannerModal() {
+      stopCameraScanner();
+      document.getElementById('scanner-modal').classList.add('hidden');
+    }
+
+    async function stopCameraScanner() {
+      if (html5QrScanner) {
+        try {
+          if (html5QrScanner.isScanning) await html5QrScanner.stop();
+          await html5QrScanner.clear();
+        } catch (e) {}
+        html5QrScanner = null;
+      }
+    }
+
+    async function startCameraScanner() {
+      await stopCameraScanner();
+      const readerEl = document.getElementById('qr-reader');
+      readerEl.innerHTML = '<div class="p-6 text-center text-stone-300 text-xs">正在請求相機權限並啟動鏡頭...</div>';
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        readerEl.innerHTML = '<div class="p-6 text-center text-rose-300 text-xs">此瀏覽器不支援直接開啟相機，請使用下方「拍照辨識」或「手動輸入條碼」。</div>';
+        return;
+      }
+
+      try {
+        // 先主動觸發權限請求，確保手機瀏覽器跳出授權提示
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        stream.getTracks().forEach(track => track.stop());
+
+        html5QrScanner = new Html5Qrcode('qr-reader');
+        await html5QrScanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 140 } },
+          (decodedText) => {
+            handleScannedBarcode(decodedText);
+          },
+          () => {}
+        );
+      } catch (err) {
+        readerEl.innerHTML = `<div class="p-5 text-center text-amber-200 text-xs leading-relaxed">
+          無法開啟相機（${escapeHtml(err.message || '未取得權限')}）。<br>請確認已允許網站使用相機，或改用下方按鈕拍照／手動輸入條碼。
+        </div>`;
+      }
+    }
+
+    async function scanBarcodeFromImage(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const tempScanner = new Html5Qrcode('qr-reader');
+        const decodedText = await tempScanner.scanFile(file, true);
+        await tempScanner.clear();
+        handleScannedBarcode(decodedText);
+      } catch (e) {
+        showToast('無法從照片辨識條碼，請對準條碼重拍或手動輸入數字');
+      }
+    }
+
+    async function lookupBarcodeFromInput() {
+      const code = document.getElementById('item-barcode').value.trim();
+      if (!code) {
+        showToast('請先輸入條碼數字');
+        return;
+      }
+      const info = await resolveBarcodeInfo(code);
+      if (info) {
+        if (info.name) document.getElementById('item-name').value = info.name;
+        if (info.category) document.getElementById('item-category').value = info.category;
+        if (info.defaultCabinetId) document.getElementById('item-cabinet').value = info.defaultCabinetId;
+        if (info.unit) document.getElementById('item-unit').value = info.unit;
+        if (info.preferredStore) document.getElementById('item-store').value = info.preferredStore;
+        if (info.lastPrice) document.getElementById('item-price').value = info.lastPrice;
+        if (info.imageUrl) {
+          document.getElementById('item-image-url').value = info.imageUrl;
+          syncItemPhotoPreview();
+        }
+        showToast('已自動帶入商品資料！');
+      } else {
+        showToast('查無此條碼資料，請手動輸入一次即可記憶');
+      }
+    }
+
+    async function resolveBarcodeInfo(barcode) {
+      // 1. 優先查詢家庭商品記憶庫
+      if (state.catalog[barcode]) {
+        return { ...state.catalog[barcode], source: 'catalog' };
+      }
+      // 2. 查詢 Open Food Facts 公開資料庫
+      try {
+        const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${encodeURIComponent(barcode)}.json`);
+        const data = await res.json();
+        if (data && data.status === 1 && data.product) {
+          const p = data.product;
+          return {
+            name: p.product_name_zh || p.product_name || p.generic_name || '',
+            category: '乾貨糧食',
+            imageUrl: p.image_front_small_url || p.image_url || '',
+            source: 'openfoodfacts'
+          };
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function handleScannedBarcode(barcode) {
+      if (!barcode) return;
+      closeScannerModal();
+
+      // 若櫥櫃裡已經有相同條碼物品，詢問是否直接 +1
+      const existing = state.items.find(i => i.barcode === barcode);
+      if (existing) {
+        adjustQuantity(existing.id, 1);
+        showToast(`✅ 掃碼成功！「${existing.name}」庫存已 +1（目前 ${existing.quantity} ${existing.unit || '個'}）`);
+        return;
+      }
+
+      showToast(`正在查詢條碼 ${barcode}...`);
+      const info = await resolveBarcodeInfo(barcode);
+      openItemModal(null, { barcode, ...(info || {}) });
+      if (info && info.name) {
+        showToast('已從記憶庫／網路帶出商品資訊！');
+      } else {
+        showToast('新條碼！首次建檔後下次掃描就會自動帶入');
+      }
+    }
+
+    // ==================== 櫥櫃管理與外觀照片 ====================
+    function openCabinetModal() {
+      newCabinetPhotoTemp = '';
+      document.getElementById('new-cab-photo-status').textContent = '尚未選擇照片';
+      renderCabinetManageList();
+      document.getElementById('cabinet-modal').classList.remove('hidden');
+    }
+
+    async function previewNewCabinetPhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      newCabinetPhotoTemp = await compressImageFile(file, 720, 0.75);
+      document.getElementById('new-cab-photo-status').textContent = '✅ 已選好照片';
+    }
+
+    function addCabinet(event) {
+      event.preventDefault();
+      const name = document.getElementById('new-cab-name').value.trim();
+      const zone = document.getElementById('new-cab-zone').value.trim() || '一般';
+      if (!name) return;
+
+      state.cabinets.push({
+        id: 'cab-' + Date.now(),
+        name,
+        zone,
+        photo_url: newCabinetPhotoTemp,
+        photo_updated_at: newCabinetPhotoTemp ? new Date().toISOString() : ''
+      });
+
+      document.getElementById('new-cab-name').value = '';
+      document.getElementById('new-cab-zone').value = '';
+      newCabinetPhotoTemp = '';
+      document.getElementById('new-cab-photo-status').textContent = '尚未選擇照片';
+
+      saveState();
+      renderCabinetManageList();
+      renderAll();
+      showToast(`已新增櫥櫃「${name}」`);
+    }
+
+    async function updateCabinetPhoto(cabId, event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const cab = state.cabinets.find(c => c.id === cabId);
+      if (!cab) return;
+      cab.photo_url = await compressImageFile(file, 720, 0.75);
+      cab.photo_updated_at = new Date().toISOString();
+      saveState();
+      renderCabinetManageList();
+      renderAll();
+      showToast(`已更新「${cab.name}」外觀照片！`);
+    }
+
+    function deleteCabinet(cabId) {
+      if (state.cabinets.length <= 1) {
+        showToast('至少需保留一個櫥櫃');
+        return;
+      }
+      const inUse = state.items.some(i => i.cabinetId === cabId);
+      if (inUse) {
+        showToast('此櫥櫃內還有物品，請先將物品移至其他櫥櫃');
+        return;
+      }
+      state.cabinets = state.cabinets.filter(c => c.id !== cabId);
+      if (state.selectedCabinet === cabId) state.selectedCabinet = 'all';
+      saveState();
+      renderCabinetManageList();
+      renderAll();
+      showToast('已刪除櫥櫃');
+    }
+
+    function renderCabinetManageList() {
+      const container = document.getElementById('cabinet-manage-list');
+      container.innerHTML = state.cabinets.map(cab => `
+        <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-stone-200 bg-white">
+          <div class="flex items-center gap-3 min-w-0">
+            ${cab.photo_url
+              ? `<img src="${cab.photo_url}" onclick="openLightbox('${cab.photo_url}', '${escapeHtml(cab.name)}')" class="w-14 h-14 rounded-xl object-cover cursor-pointer border border-stone-200 shrink-0" />`
+              : `<div class="w-14 h-14 rounded-xl border border-dashed border-stone-300 bg-stone-50 flex items-center justify-center text-[10px] text-stone-400 text-center shrink-0">尚未設定<br>櫃子照片</div>`
+            }
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-stone-800 truncate">${escapeHtml(cab.name)}</div>
+              <div class="text-xs text-stone-500">區域：${escapeHtml(cab.zone || '一般')}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <label class="cursor-pointer px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-medium">
+              📷 拍照
+              <input type="file" accept="image/*" capture="environment" onchange="updateCabinetPhoto('${cab.id}', event)" class="hidden" />
+            </label>
+            <button onclick="deleteCabinet('${cab.id}')" class="p-1.5 text-stone-400 hover:text-rose-600">🗑️</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ==================== 資料備份與商品記憶庫 ====================
+    function openDataModal() {
+      const keys = Object.keys(state.catalog || {});
+      document.getElementById('catalog-count').textContent = `${keys.length} 筆`;
+      const list = document.getElementById('catalog-list');
+      if (keys.length === 0) {
+        list.innerHTML = '<div class="text-stone-400 py-2">尚無記憶條碼，新增或掃描物品時會自動記憶。</div>';
+      } else {
+        list.innerHTML = keys.map(bc => {
+          const c = state.catalog[bc];
+          return `<div class="flex justify-between items-center bg-stone-50 px-2.5 py-1.5 rounded-lg">
+            <div class="truncate pr-2"><strong>${escapeHtml(c.name)}</strong> <span class="text-stone-400">(${bc})</span></div>
+            <span class="text-stone-500 shrink-0">${c.lastPrice ? '$' + c.lastPrice : ''}</span>
+          </div>`;
+        }).join('');
+      }
+      document.getElementById('data-modal').classList.remove('hidden');
+    }
+
+    function exportDataJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `家庭櫥櫃清單_${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已匯出 JSON 檔案！');
+    }
+
+    function importDataJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!imported.cabinets || !imported.items) throw new Error('格式不符');
+          state = { ...getDefaultState(), ...imported };
+          saveState();
+          renderAll();
+          closeModal('data-modal');
+          showToast('成功匯入家庭櫥櫃資料！');
+        } catch (err) {
+          showToast('匯入失敗：請確認選擇正確的 JSON 備份檔');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetDemoData() {
+      if (!confirm('確定要還原為預設示範資料嗎？目前的本機資料將會被覆蓋。')) return;
+      state = getDefaultState();
+      saveState();
+      renderAll();
+      closeModal('data-modal');
+      showToast('已還原預設示範資料');
+    }
+
+    function openLightbox(src, caption) {
+      document.getElementById('lightbox-img').src = src;
+      document.getElementById('lightbox-caption').textContent = caption || '';
+      document.getElementById('lightbox-modal').classList.remove('hidden');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // 初始化
+    loadState();
+    switchTab(state.activeTab || 'inventory');
+  </script>
+</body>
+</html>
